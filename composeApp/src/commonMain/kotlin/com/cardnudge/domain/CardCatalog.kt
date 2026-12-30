@@ -38,7 +38,7 @@ private fun metal(id: String, label: String, vararg c: Long, dark: Boolean = fal
 private fun gloss(id: String, label: String, vararg c: Long, dark: Boolean = false, image: String? = null) =
     CardArt(id, label, c.toList(), Finish.GLOSS, dark, image)
 private fun matte(id: String, label: String, vararg c: Long, image: String? = null) =
-    CardArt(id, label, c.toList(), Finish.MATTE, image = image)
+    CardArt(id, label, c.toList(), Finish.MATTE, imageUrl = image)
 
 // Official card pictures on the issuers' own public sites, checked December 2026.
 // Issuers move these now and then; a dead link just shows the drawn face.
