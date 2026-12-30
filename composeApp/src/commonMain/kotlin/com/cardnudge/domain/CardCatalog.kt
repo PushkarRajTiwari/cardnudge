@@ -33,9 +33,19 @@ data class CatalogCard(
     }
 }
 
-private fun metal(id: String, label: String, vararg c: Long, dark: Boolean = false) = CardArt(id, label, c.toList(), Finish.METAL, dark)
-private fun gloss(id: String, label: String, vararg c: Long, dark: Boolean = false) = CardArt(id, label, c.toList(), Finish.GLOSS, dark)
-private fun matte(id: String, label: String, vararg c: Long) = CardArt(id, label, c.toList(), Finish.MATTE)
+private fun metal(id: String, label: String, vararg c: Long, dark: Boolean = false, image: String? = null) =
+    CardArt(id, label, c.toList(), Finish.METAL, dark, image)
+private fun gloss(id: String, label: String, vararg c: Long, dark: Boolean = false, image: String? = null) =
+    CardArt(id, label, c.toList(), Finish.GLOSS, dark, image)
+private fun matte(id: String, label: String, vararg c: Long, image: String? = null) =
+    CardArt(id, label, c.toList(), Finish.MATTE, imageUrl = image)
+
+// Official card pictures on the issuers' own public sites, checked December 2026.
+// Issuers move these now and then; a dead link just shows the drawn face.
+private const val CHASE = "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art"
+private const val CAPONE = "https://ecm.capitalone.com/WCM/card/products"
+private const val CITI = "https://aemapi.citi.com/content/dam/cfs/uspb/usmkt/cards/en/static/images"
+private const val WF = "https://creditcards.wellsfargo.com/rv/next/images/cards"
 
 /** Popular US cards. Earn rates as published in 2025, simplified; check your card's terms. */
 object CardCatalog {
@@ -44,7 +54,7 @@ object CardCatalog {
             "amex-gold", "American Express", "Gold Card", Network.AMEX, points = true,
             rates = mapOf(DINING to 4.0, GROCERY to 4.0, TRAVEL to 3.0, OTHER to 1.0),
             variants = listOf(
-                metal("amex-gold.gold", "Gold", 0xFFF1D894, 0xFFCFA84E, 0xFF9C7A2A, dark = true),
+                metal("amex-gold.gold", "Gold", 0xFFF1D894, 0xFFCFA84E, 0xFF9C7A2A, dark = true, image = "https://icm.aexp-static.com/Internet/Acquisition/US_en/AppContent/OneSite/category/cardarts/gold-card.png"),
                 metal("amex-gold.rose", "Rose Gold", 0xFFF6CFC2, 0xFFDB9A8C, 0xFFB06A70, dark = true),
                 metal("amex-gold.white", "White Gold", 0xFFF8F4EA, 0xFFE6DAC0, 0xFFC9B68E, dark = true),
             ),
@@ -76,41 +86,41 @@ object CardCatalog {
         CatalogCard(
             "chase-csp", "Chase", "Sapphire Preferred", Network.VISA, points = true,
             rates = mapOf(DINING to 3.0, TRAVEL to 2.0, ENTERTAINMENT to 3.0, OTHER to 1.0),
-            variants = listOf(metal("chase-csp.blue", "Sapphire Blue", 0xFF2B63B8, 0xFF143A7A, 0xFF0C2453)),
+            variants = listOf(metal("chase-csp.blue", "Sapphire Blue", 0xFF2B63B8, 0xFF143A7A, 0xFF0C2453, image = "$CHASE/sapphire-preferredcard2026.png")),
             note = "5x on travel booked through Chase Travel; 3x on select streaming.",
         ),
         CatalogCard(
             "chase-csr", "Chase", "Sapphire Reserve", Network.VISA, points = true,
             rates = mapOf(DINING to 3.0, TRAVEL to 4.0, OTHER to 1.0),
-            variants = listOf(metal("chase-csr.navy", "Navy", 0xFF26385A, 0xFF121D33, 0xFF0A1222)),
+            variants = listOf(metal("chase-csr.navy", "Navy", 0xFF26385A, 0xFF121D33, 0xFF0A1222, image = "$CHASE/sapphire_reserve_card_Halo.png")),
             note = "4x on flights and hotels booked direct; 8x through Chase Travel.",
         ),
         CatalogCard(
             "chase-cfu", "Chase", "Freedom Unlimited", Network.VISA, points = true,
             rates = mapOf(DINING to 3.0, PHARMACY to 3.0, OTHER to 1.5),
-            variants = listOf(gloss("chase-cfu.blue", "Blue", 0xFF3A7BC8, 0xFF1C4C8C)),
+            variants = listOf(gloss("chase-cfu.blue", "Blue", 0xFF3A7BC8, 0xFF1C4C8C, image = "$CHASE/freedom_unlimited_card_alt.png")),
         ),
         CatalogCard(
             "chase-cff", "Chase", "Freedom Flex", Network.MASTERCARD, points = true,
             rates = mapOf(DINING to 3.0, PHARMACY to 3.0, OTHER to 1.0),
-            variants = listOf(gloss("chase-cff.blue", "Blue", 0xFF4A7FE0, 0xFF1F3F91)),
+            variants = listOf(gloss("chase-cff.blue", "Blue", 0xFF4A7FE0, 0xFF1F3F91, image = "$CHASE/freedom_flex_card.png")),
             note = "Plus 5x in quarterly rotating categories after activation.",
         ),
         CatalogCard(
             "capone-venturex", "Capital One", "Venture X", Network.VISA, points = true,
             rates = mapOf(TRAVEL to 2.0, OTHER to 2.0),
-            variants = listOf(metal("capone-venturex.slate", "Slate", 0xFF3A3F47, 0xFF1D2025, 0xFF121417)),
+            variants = listOf(metal("capone-venturex.slate", "Slate", 0xFF3A3F47, 0xFF1D2025, 0xFF121417, image = "$CAPONE/venture-x-card-art/mobile.png")),
             note = "10x hotels and cars, 5x flights through Capital One Travel.",
         ),
         CatalogCard(
             "capone-venture", "Capital One", "Venture", Network.VISA, points = true,
             rates = mapOf(OTHER to 2.0),
-            variants = listOf(gloss("capone-venture.navy", "Navy", 0xFF44597A, 0xFF1E2B3F)),
+            variants = listOf(gloss("capone-venture.navy", "Navy", 0xFF44597A, 0xFF1E2B3F, image = "$CAPONE/venture_cardart_prim_323x203-1/mobile.png")),
         ),
         CatalogCard(
             "capone-savor", "Capital One", "Savor", Network.MASTERCARD, points = false,
             rates = mapOf(DINING to 3.0, ENTERTAINMENT to 3.0, GROCERY to 3.0, OTHER to 1.0),
-            variants = listOf(metal("capone-savor.copper", "Copper", 0xFF8A4B3A, 0xFF5B2C24, 0xFF2E1614)),
+            variants = listOf(metal("capone-savor.copper", "Copper", 0xFF8A4B3A, 0xFF5B2C24, 0xFF2E1614, image = "$CAPONE/new-savor-card-art/mobile.png")),
         ),
         CatalogCard(
             "citi-doublecash", "Citi", "Double Cash", Network.MASTERCARD, points = false,
@@ -126,23 +136,23 @@ object CardCatalog {
         CatalogCard(
             "citi-strata-premier", "Citi", "Strata Premier", Network.MASTERCARD, points = true,
             rates = mapOf(DINING to 3.0, GROCERY to 3.0, FUEL to 3.0, TRAVEL to 3.0, OTHER to 1.0),
-            variants = listOf(metal("citi-strata-premier.steel", "Steel", 0xFF4D6580, 0xFF27384A, 0xFF16212D)),
+            variants = listOf(metal("citi-strata-premier.steel", "Steel", 0xFF4D6580, 0xFF27384A, 0xFF16212D, image = "$CITI/citi-strata-premier-credit-card/citi-strata-premier-credit-card_306x192.webp")),
         ),
         CatalogCard(
             "wf-activecash", "Wells Fargo", "Active Cash", Network.VISA, points = false,
             rates = mapOf(OTHER to 2.0),
-            variants = listOf(gloss("wf-activecash.red", "Red", 0xFFE0303A, 0xFF8E0F15)),
+            variants = listOf(gloss("wf-activecash.red", "Red", 0xFFE0303A, 0xFF8E0F15, image = "$WF/active-cash.webp")),
         ),
         CatalogCard(
             "wf-autograph", "Wells Fargo", "Autograph", Network.VISA, points = true,
             rates = mapOf(DINING to 3.0, TRAVEL to 3.0, FUEL to 3.0, ENTERTAINMENT to 3.0, OTHER to 1.0),
-            variants = listOf(matte("wf-autograph.black", "Black", 0xFF2C2C2E, 0xFF151516)),
+            variants = listOf(matte("wf-autograph.black", "Black", 0xFF2C2C2E, 0xFF151516, image = "$WF/autograph.webp")),
         ),
         CatalogCard(
             "discover-it", "Discover", "it Cash Back", Network.DISCOVER, points = false,
             rates = mapOf(OTHER to 1.0),
             variants = listOf(
-                gloss("discover-it.orange", "Orange", 0xFFF7953A, 0xFFC4561A),
+                gloss("discover-it.orange", "Orange", 0xFFF7953A, 0xFFC4561A, image = "$CAPONE/sandbox-discover-it/design-discoveritcash-1/mobile.png"),
                 gloss("discover-it.ocean", "Ocean", 0xFF2A9AD6, 0xFF0D4E7A),
                 matte("discover-it.black", "Black", 0xFF2A2A2D, 0xFF0F0F11),
             ),
@@ -163,7 +173,7 @@ object CardCatalog {
         CatalogCard(
             "chase-prime", "Chase", "Prime Visa", Network.VISA, points = false,
             rates = mapOf(SHOPPING to 5.0, DINING to 2.0, FUEL to 2.0, OTHER to 1.0),
-            variants = listOf(gloss("chase-prime.ink", "Ink", 0xFF34475E, 0xFF1A2533)),
+            variants = listOf(gloss("chase-prime.ink", "Ink", 0xFF34475E, 0xFF1A2533, image = "$CHASE/prime-visa.png")),
             note = "5% applies at Amazon and Whole Foods.",
         ),
         CatalogCard(
