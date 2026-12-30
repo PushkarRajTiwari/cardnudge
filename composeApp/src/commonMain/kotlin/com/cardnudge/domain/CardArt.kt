@@ -14,6 +14,11 @@ data class CardArt(
     val finish: Finish = Finish.GLOSS,
     /** Use dark text on light faces such as gold or platinum. */
     val darkText: Boolean = false,
+    /**
+     * The issuer's official picture of this card, downloaded on first use and cached on the
+     * phone (never bundled). Null, or a failed download, falls back to the drawn face.
+     */
+    val imageUrl: String? = null,
 )
 
 /** Generic looks for cards that aren't in the catalog. Ids stay stable because they are saved. */

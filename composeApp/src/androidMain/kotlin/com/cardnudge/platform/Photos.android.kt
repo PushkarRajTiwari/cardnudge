@@ -33,7 +33,12 @@ object AndroidFiles {
         app = context.applicationContext
     }
 
-    internal fun photosDir(): File = File(checkNotNull(app) { "AndroidFiles.init not called" }.filesDir, "cards").apply { mkdirs() }
+    private fun context(): Context = checkNotNull(app) { "AndroidFiles.init not called" }
+
+    internal fun photosDir(): File = File(context().filesDir, "cards").apply { mkdirs() }
+
+    /** Issuer card art lives in the cache folder: the OS may clear it, and we just download again. */
+    internal fun artDir(): File = File(context().cacheDir, "card-art").apply { mkdirs() }
 }
 
 @Composable
@@ -99,7 +104,7 @@ private fun decodeScaled(context: Context, uri: Uri, maxPx: Int): Bitmap {
     return checkNotNull(context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) })
 }
 
-private fun sampleSize(longest: Int, maxPx: Int): Int {
+internal fun sampleSize(longest: Int, maxPx: Int): Int {
     var sample = 1
     while (longest / (sample * 2) >= maxPx) sample *= 2
     return sample

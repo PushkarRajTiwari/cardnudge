@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
+import com.cardnudge.domain.CardCatalog
 import com.cardnudge.domain.Category
 import com.cardnudge.domain.Pick
 import com.cardnudge.domain.Place
@@ -59,6 +63,7 @@ import com.cardnudge.domain.Recommender
 import com.cardnudge.domain.RewardCard
 import com.cardnudge.domain.Looks
 import com.cardnudge.platform.Platform
+import com.cardnudge.platform.PlatformBackHandler
 import com.cardnudge.platform.SetupItem
 import com.cardnudge.platform.SetupStep
 import com.cardnudge.platform.deleteCardPhoto
@@ -96,6 +101,10 @@ fun App(platform: Platform) {
         val picks = remember(cards) { Category.entries.associateWith { Recommender.best(cards, it) } }
 
         var tab by rememberSaveable { mutableStateOf(Tab.CARDS) }
+        // The card shown large, Credit Karma style. Cleared by itself if that card is removed.
+        var openCardId by rememberSaveable { mutableStateOf<String?>(null) }
+        val openCard = remember(cards, openCardId) { openCardId?.let { id -> cards.firstOrNull { it.id == id } } }
+        PlatformBackHandler(enabled = openCard != null) { openCardId = null }
         var sheet by remember { mutableStateOf<Sheet?>(null) }
         var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
 
@@ -104,6 +113,14 @@ fun App(platform: Platform) {
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 130.dp),
             ) {
+                if (openCard != null) {
+                    cardDetail(
+                        openCard, picks,
+                        onClose = { openCardId = null },
+                        onEdit = { sheet = Sheet.CardEditor(openCard) },
+                    )
+                    return@LazyColumn
+                }
                 item(key = "header") { Header() }
                 item(key = "stats") { StatsRow(cards, places) }
                 item(key = "tabs") { Tabs(tab) { tab = it } }
@@ -111,7 +128,7 @@ fun App(platform: Platform) {
                     Tab.CARDS -> cardsSection(
                         cards,
                         onAdd = { sheet = Sheet.CardEditor(null) },
-                        onEdit = { sheet = Sheet.CardEditor(it) },
+                        onOpen = { openCardId = it.id },
                     )
                     Tab.PLACES -> placesSection(
                         places, picks, setup,
@@ -129,7 +146,7 @@ fun App(platform: Platform) {
                 }
             }
 
-            if (tab != Tab.PICKS) {
+            if (tab != Tab.PICKS && openCard == null) {
                 Fab(
                     Modifier.align(Alignment.BottomEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -270,37 +287,112 @@ private fun Fab(modifier: Modifier, onClick: () -> Unit) {
 
 // ------------------------------------------------------------------ cards
 
-private fun LazyListScope.cardsSection(cards: List<RewardCard>, onAdd: () -> Unit, onEdit: (RewardCard) -> Unit) {
+private fun LazyListScope.cardsSection(cards: List<RewardCard>, onAdd: () -> Unit, onOpen: (RewardCard) -> Unit) {
     if (cards.isEmpty()) {
         item(key = "cards-empty") {
             EmptyState("💳", "No cards yet", "Add the cards in your wallet with the reward rate for each kind of spend.", "Add your first card", onAdd)
         }
         return
     }
-    items(cards, key = { it.id }) { card -> CardTile(card) { onEdit(card) } }
-    item(key = "cards-hint") { Hint("Tap a card to edit or remove it") }
+    // A wallet stack: each card shows its top strip and the next one overlaps the rest.
+    // The last card is shown whole.
+    itemsIndexed(cards, key = { _, c -> c.id }) { i, card ->
+        WalletCard(card, peek = i < cards.lastIndex) { onOpen(card) }
+    }
+    item(key = "cards-hint") { Hint("Tap a card to see its rewards") }
+}
+
+/** How much of each stacked card shows above the next one. */
+private const val WALLET_PEEK = 0.27f
+
+@Composable
+private fun WalletCard(card: RewardCard, peek: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth()
+            // The tap target is only the visible strip, so taps land on the card you see.
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .then(if (peek) Modifier.peekHeight(WALLET_PEEK) else Modifier.padding(bottom = 18.dp))
+    ) {
+        CardFace(art = card.art, name = card.name, bank = card.bank, network = card.network, photo = card.photo)
+    }
+}
+
+/**
+ * Reports only the top [fraction] of the content's height to the list, while still drawing all
+ * of it. Later list items are drawn on top, which gives the overlapping wallet look.
+ */
+private fun Modifier.peekHeight(fraction: Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, (placeable.height * fraction).roundToInt()) { placeable.place(0, 0) }
+}
+
+// ------------------------------------------------------------------ card detail
+
+private fun LazyListScope.cardDetail(
+    card: RewardCard,
+    picks: Map<Category, Pick?>,
+    onClose: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    item(key = "detail-card") {
+        CardFace(
+            art = card.art, name = card.name, bank = card.bank, network = card.network, photo = card.photo,
+            modifier = Modifier.padding(top = 8.dp),
+            badge = {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(12.dp).size(40.dp).clip(CircleShape)
+                        .background(Color(0xE6EEF1F6)).clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) { Text("✕", color = Color(0xFF1B1F2A), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            },
+        )
+    }
+    item(key = "detail-title") {
+        Column(Modifier.padding(top = 20.dp, start = 4.dp)) {
+            Text(card.name, color = Tokens.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            if (card.bank.isNotBlank()) {
+                Text(card.bank, color = Tokens.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+    item(key = "detail-rewards") { CardRewards(card, picks) }
+    CardCatalog.card(card.catalogId)?.note?.let { note ->
+        item(key = "detail-note") {
+            Text("ⓘ $note", color = Tokens.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+        }
+    }
+    item(key = "detail-actions") {
+        Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("Edit card", Tokens.Cyan, onClick = onEdit)
+            GhostButton("Back to wallet", Tokens.Muted, onClick = onClose)
+        }
+    }
 }
 
 @Composable
-private fun CardTile(card: RewardCard, onClick: () -> Unit) {
-    val summary = remember(card) {
-        card.rates.entries.filter { it.value > 0 }.sortedByDescending { it.value }.take(4)
-            .joinToString("   ") { "${it.key.emoji} ${card.reward(it.value)}" }
+private fun CardRewards(card: RewardCard, picks: Map<Category, Pick?>) {
+    val rows = remember(card) {
+        // Only the rates the card actually has; anything else earns the "Everything else" rate.
+        card.rates.entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { it.key to it.value }
     }
-    Column(Modifier.padding(bottom = 22.dp).fillMaxWidth()) {
-        CardFace(
-            art = card.art,
-            name = card.name,
-            bank = card.bank,
-            network = card.network,
-            photo = card.photo,
-            modifier = Modifier.clickable(onClick = onClick),
-        )
-        if (summary.isNotEmpty()) {
-            Text(
-                summary, color = Tokens.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 10.dp, start = 6.dp),
-            )
+    Column(
+        Modifier.padding(top = 16.dp).fillMaxWidth().clip(Tokens.R22).background(Tokens.Surface)
+            .border(1.dp, Tokens.Stroke, Tokens.R22).padding(horizontal = 18.dp, vertical = 16.dp)
+    ) {
+        Text("Rewards", color = Tokens.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (rows.isEmpty()) {
+            Text("No reward rates yet. Tap Edit card to add them.", color = Tokens.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+        rows.forEach { (cat, rate) ->
+            val best = picks[cat]?.card?.id == card.id
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(cat.emoji, fontSize = 18.sp, modifier = Modifier.width(34.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(cat.label, color = Tokens.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    if (best) Text("Best card in your wallet", color = Tokens.Green, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+                RateBadge(card.reward(rate), card.art.brush())
+            }
         }
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.cardnudge.domain.CardArt
 import com.cardnudge.domain.Finish
 import com.cardnudge.domain.Network
+import com.cardnudge.platform.CardArtImages
 import com.cardnudge.platform.PHOTO_MAX_PX
 import com.cardnudge.platform.loadCardPhoto
 import kotlinx.coroutines.Dispatchers
@@ -51,8 +52,10 @@ fun CardArt.brush(): Brush = brushCache.getOrPut(id) { Brush.linearGradient(colo
 fun CardArt.glowColor(): Color = Color(colors[colors.size / 2])
 
 /**
- * A credit-card face: the user's photo when there is one, otherwise the drawn [art]
- * with a metal sheen or matte finish. Layout always keeps real card proportions.
+ * A credit-card face, in order of preference: the user's own photo, the issuer's official
+ * picture for [art] (downloaded once, then cached), or the drawn [art] with a metal sheen
+ * or matte finish. The drawn face also shows while the picture loads or if it can't be fetched.
+ * Layout always keeps real card proportions.
  */
 @Composable
 fun CardFace(
@@ -72,7 +75,7 @@ fun CardFace(
             .shadow(16.dp, FaceShape, ambientColor = glow, spotColor = glow)
             .clip(FaceShape)
     ) {
-        val bitmap = photo?.let { rememberCardPhoto(it) }
+        val bitmap = if (photo != null) rememberCardPhoto(photo) else art.imageUrl?.let { rememberCardArt(it) }
         if (bitmap != null) {
             Image(bitmap, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
@@ -133,6 +136,15 @@ private fun Modifier.finish(finish: Finish): Modifier = when (finish) {
 private fun rememberCardPhoto(name: String): ImageBitmap? {
     val bitmap by produceState<ImageBitmap?>(null, name) {
         value = withContext(Dispatchers.Default) { loadCardPhoto(name, PHOTO_MAX_PX) }
+    }
+    return bitmap
+}
+
+/** The issuer's card picture, or null until it has loaded (or if it can't be fetched). */
+@Composable
+private fun rememberCardArt(url: String): ImageBitmap? {
+    val bitmap by produceState(CardArtImages.peek(url), url) {
+        if (value == null) value = CardArtImages.load(url)
     }
     return bitmap
 }
